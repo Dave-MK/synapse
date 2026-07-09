@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Synapse · AI &amp; Machine Learning Lab</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+
+<style>
+  :root{
+    --bg:#0E1016; --panel:#161923; --panel-2:#1E2230; --elev:#232838;
+    --line:#2A2F40; --line-soft:#20242f;
+    --text:#E6E9F2; --muted:#8A90A6; --dim:#72798F;
+    --accent:#7C86FF; --accent-ink:#0E1016;
+    --teal:#35D0B4; --coral:#FF7B6B; --gold:#E8B563;
+    --shadow:0 12px 40px -12px rgba(0,0,0,.6);
+    --r:14px;
+    --header-h:60px;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+    --disp:'Space Grotesk',system-ui,sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:
+      radial-gradient(1200px 600px at 82% -10%, rgba(124,134,255,.10), transparent 60%),
+      radial-gradient(900px 500px at -5% 110%, rgba(53,208,180,.06), transparent 55%),
+      var(--bg);
+    color:var(--text);font-family:var(--body);font-size:15px;line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;min-height:100%;
+  }
+  ::selection{background:rgba(124,134,255,.32)}
+  a{color:var(--accent)}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;align-items:center;gap:22px;
+    padding:14px 22px;border-bottom:1px solid var(--line);
+    background:rgba(16,17,22,.72);backdrop-filter:blur(10px);
+    position:sticky;top:0;z-index:40;
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .glyph{flex:none}
+  .wordmark{display:flex;flex-direction:column;line-height:1.05;min-width:0}
+  .wordmark b{font-family:var(--disp);font-weight:700;font-size:19px;letter-spacing:.02em}
+  .wordmark span{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+  .grow{flex:1}
+  .progress-wrap{display:flex;align-items:center;gap:12px;min-width:0}
+  .progress-meta{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+  .progress-meta b{color:var(--text)}
+  .bar{width:150px;height:6px;border-radius:99px;background:var(--panel-2);overflow:hidden;flex:none}
+  .bar i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--teal));transition:width .5s cubic-bezier(.2,.7,.2,1)}
+  .hamb{display:none;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    width:40px;height:38px;border-radius:10px;cursor:pointer;font-size:17px}
+  .hdr-tools{display:flex;align-items:center;gap:6px}
+  .tool{font-family:var(--body);font-size:12px;color:var(--muted);background:transparent;
+    border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;transition:.15s}
+  .tool:hover{color:var(--text);border-color:var(--accent)}
+  .engine-dot{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+  .engine-dot .d{width:8px;height:8px;border-radius:99px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+  .engine-dot.ready .d{background:var(--teal);box-shadow:0 0 10px var(--teal)}
+  .engine-dot.err .d{background:var(--coral);box-shadow:0 0 10px var(--coral)}
+
+  /* ---------- layout ---------- */
+  .shell{display:grid;grid-template-columns:308px 1fr;flex:1;min-height:0}
+  nav{border-right:1px solid var(--line);overflow-y:auto;padding:10px 0 60px;background:rgba(22,25,35,.35)}
+  nav::-webkit-scrollbar,main *::-webkit-scrollbar{width:10px;height:10px}
+  nav::-webkit-scrollbar-thumb,main *::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px;border:2px solid transparent;background-clip:padding-box}
+
+  .nav-search{position:sticky;top:0;z-index:5;padding:10px 12px;background:rgba(16,17,22,.92);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line-soft)}
+  .nav-search input{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    font-family:var(--body);font-size:13px;border-radius:9px;padding:8px 11px;outline:none}
+  .nav-search input::placeholder{color:var(--dim)}
+  .nav-search input:focus{border-color:var(--accent)}
+  .nav-empty{padding:18px 20px;color:var(--muted);font-size:13px;display:none}
+
+  .mod{margin-top:8px}
+  .mod-head{padding:16px 20px 6px}
+  .mod-head .ey{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+  .mod-head .nm{font-family:var(--disp);font-weight:600;font-size:14.5px;color:var(--text);margin-top:2px}
+
+  .lesson{display:flex;align-items:stretch;gap:12px;padding:0 16px 0 20px;cursor:pointer;position:relative}
+  .rail{width:22px;flex:none;position:relative;display:flex;justify-content:center}
+  .rail::before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--line-soft)}
+  .lesson:first-of-type .rail::before{top:50%}
+  .node{position:relative;z-index:2;width:13px;height:13px;border-radius:99px;margin-top:15px;
+    background:var(--panel);border:2px solid var(--line);transition:.25s}
+  .lbl{padding:12px 0;font-size:13.5px;color:var(--muted);border-bottom:1px solid transparent;transition:.2s;line-height:1.35}
+  .lesson:hover .lbl{color:var(--text)}
+  .lesson:hover .node{border-color:var(--accent)}
+  .lesson.done .node{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px rgba(124,134,255,.14)}
+  .lesson.done .lbl{color:var(--text)}
+  .lesson.active .node{border-color:var(--accent);box-shadow:0 0 0 5px rgba(124,134,255,.18);background:var(--panel)}
+  .lesson.active.done .node{background:var(--accent)}
+  .lesson.active .lbl{color:#fff;font-weight:500}
+  .lesson.active{background:linear-gradient(90deg,rgba(124,134,255,.10),transparent)}
+  .rail .check{position:absolute;margin-top:15px;z-index:3;width:13px;height:13px;display:none;align-items:center;justify-content:center}
+  .lesson.done .rail .check{display:flex}
+  .rail .check svg{width:9px;height:9px}
+
+  /* ---------- main ---------- */
+  main{overflow:hidden;display:grid;grid-template-columns:1fr 1fr}
+  @media(max-width:1180px){main{grid-template-columns:1fr}}
+  .read,.work{overflow-y:auto;height:100%}
+  .read{padding:30px 34px 80px;border-right:1px solid var(--line)}
+  .read>*{max-width:660px;margin-left:auto;margin-right:auto}   /* cap line length on wide screens for readability */
+  @media(max-width:1180px){.read{border-right:none;border-bottom:1px solid var(--line);height:auto;max-height:46vh}}
+
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+  h1.lesson-title{font-family:var(--disp);font-weight:700;font-size:30px;line-height:1.14;margin:10px 0 6px;letter-spacing:-.01em}
+  .blurb{color:var(--muted);font-size:15px;margin-bottom:22px}
+  .content p{margin:14px 0}
+  .content ul{margin:14px 0;padding-left:0;list-style:none}
+  .content li{position:relative;padding-left:22px;margin:7px 0}
+  .content li::before{content:"";position:absolute;left:2px;top:10px;width:6px;height:6px;border-radius:99px;background:var(--accent);opacity:.8}
+  .content code{font-family:var(--mono);font-size:12.5px;background:var(--panel-2);color:#c9cff2;padding:2px 6px;border-radius:6px;border:1px solid var(--line-soft)}
+  .content strong{color:#fff;font-weight:600}
+  .content em{color:var(--text);font-style:italic}
+  .formula{font-family:var(--mono);font-size:13px;background:var(--panel);border:1px solid var(--line);
+    border-left:3px solid var(--accent);border-radius:10px;padding:14px 16px;margin:18px 0;color:#d8dcf0;line-height:1.8;overflow-x:auto}
+  .formula .dim{color:var(--dim)}
+  .callout{background:linear-gradient(180deg,rgba(53,208,180,.07),rgba(53,208,180,.02));
+    border:1px solid rgba(53,208,180,.22);border-radius:12px;padding:14px 16px;margin:20px 0;font-size:14px;color:#cfe9e2}
+  .callout strong{color:var(--teal)}
+
+  /* ---------- work pane ---------- */
+  .work{display:flex;flex-direction:column;background:var(--bg)}
+  .toolbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);
+    background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+  .btn{font-family:var(--body);font-size:13px;font-weight:500;border-radius:9px;padding:8px 14px;cursor:pointer;
+    border:1px solid var(--line);background:var(--panel-2);color:var(--text);transition:.15s;display:inline-flex;align-items:center;gap:7px}
+  .btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn.run{background:linear-gradient(180deg,#8b94ff,#6a75f5);border-color:transparent;color:#fff;box-shadow:0 6px 18px -8px var(--accent)}
+  .btn.check{background:linear-gradient(180deg,#3fdcbf,#28bda3);border-color:transparent;color:#04120e;font-weight:600}
+  .btn.ghost{background:transparent}
+  .btn.ghost:hover{background:var(--panel-2)}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .tb-spacer{flex:1}
+  .kbd{font-family:var(--mono);font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+
+  .editor-host{border-bottom:1px solid var(--line)}
+  .CodeMirror{height:auto;min-height:270px;background:var(--bg)!important;color:var(--text)!important;
+    font-family:var(--mono)!important;font-size:13.5px;line-height:1.65;padding:8px 4px}
+  .CodeMirror-gutters{background:var(--bg)!important;border-right:1px solid var(--line-soft)!important}
+  .CodeMirror-linenumber{color:#3a4051!important}
+  .CodeMirror-cursor{border-left:2px solid var(--accent)!important}
+  .CodeMirror-selected{background:rgba(124,134,255,.18)!important}
+  .cm-s-default .cm-keyword{color:#c98bff}
+  .cm-s-default .cm-def{color:#7cc7ff}
+  .cm-s-default .cm-variable{color:var(--text)}
+  .cm-s-default .cm-variable-2{color:#9fb0ff}
+  .cm-s-default .cm-builtin{color:#6fd3c0}
+  .cm-s-default .cm-number{color:#ffb26b}
+  .cm-s-default .cm-string{color:#8fe3a0}
+  .cm-s-default .cm-comment{color:#5a6072;font-style:italic}
+  .cm-s-default .cm-operator{color:#b7bdd6}
+  .cm-s-default .cm-property{color:#9fb0ff}
+
+  .console{flex:1;min-height:150px;padding:14px 16px;overflow-y:auto;font-family:var(--mono);font-size:13px;color:#c7ccdd}
+  .console .ph{color:var(--dim)}
+  .out-line{white-space:pre-wrap;word-break:break-word;margin:0}
+  .out-err{color:var(--coral);white-space:pre-wrap;word-break:break-word;background:rgba(255,123,107,.06);
+    border:1px solid rgba(255,123,107,.22);border-radius:8px;padding:10px 12px;margin-top:6px}
+  .out-img{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-width:100%}
+  .out-img img{display:block;max-width:100%}
+  .banner{display:flex;align-items:center;gap:10px;border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;font-family:var(--body)}
+  .banner.pass{background:linear-gradient(180deg,rgba(53,208,180,.14),rgba(53,208,180,.05));border:1px solid rgba(53,208,180,.4);color:#bff0e5}
+  .banner.fail{background:rgba(255,123,107,.08);border:1px solid rgba(255,123,107,.3);color:#ffd2c9}
+  .banner.hint{background:rgba(232,181,99,.08);border:1px solid rgba(232,181,99,.32);color:#f0dcb4}
+  .banner .ic{font-family:var(--mono);font-weight:700}
+  .foot-nav{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel)}
+  .foot-nav .btn{flex:1;justify-content:center}
+
+  .loading-cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;background:rgba(14,16,22,.6);backdrop-filter:blur(2px);font-family:var(--mono);font-size:12px;color:var(--muted);z-index:9}
+  .spin{width:26px;height:26px;border-radius:99px;border:2.5px solid var(--line);border-top-color:var(--accent);animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  @media(max-width:920px){
+    .shell{grid-template-columns:1fr}
+    nav{position:fixed;left:0;top:var(--header-h);bottom:0;width:300px;z-index:30;transform:translateX(-104%);transition:.28s;box-shadow:var(--shadow);background:var(--panel)}
+    nav.open{transform:none}
+    .hamb{display:block}
+    header{gap:12px;padding:12px 16px}
+    .progress-wrap{gap:8px}
+    .progress-wrap .bar{width:80px}
+    .read{padding:22px 18px 60px}
+    h1.lesson-title{font-size:24px}
+    .hdr-tools{display:none}   /* keep the sticky header single-row on mobile; Export/Import/Resume are desktop conveniences */
+  }
+  @media(max-width:560px){
+    header{gap:10px;padding:12px 12px}
+    #engineTxt{display:none}          /* the coloured dot still conveys engine status */
+    .progress-meta{font-size:11px}
+    .toolbar{gap:6px}
+    .tb-spacer{display:none}          /* let the buttons pack instead of forcing Reset to its own row */
+    .toolbar .kbd{display:none}       /* no ⌘ on a phone */
+    .btn{padding:8px 12px}
+  }
+  .scrim{display:none;position:fixed;inset:0;top:var(--header-h);background:rgba(0,0,0,.5);z-index:20}
+  .scrim.show{display:block}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  /* ---------- print: just the concept, readable on paper ---------- */
+  @media print{
+    header,nav,.work,.scrim,.foot-nav{display:none!important}
+    .shell{display:block;height:auto}
+    main{display:block}
+    body{background:#fff;color:#111}
+    .read{border:none;height:auto;max-height:none;overflow:visible;padding:0}
+    .eyebrow{color:#555}
+    h1.lesson-title,.content strong{color:#000}
+    .content code,.formula{background:#f4f4f6;color:#111;border-color:#ddd}
+    .callout{background:#f4f8f7;color:#123;border-color:#bbb}
+    .content li::before{background:#555}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="hamb" id="hamb" aria-label="Toggle lesson list" aria-expanded="false" aria-controls="nav">≡</button>
+  <div class="brand">
+    <svg class="glyph" width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+      <line x1="6" y1="8" x2="22" y2="6" stroke="#35D0B4" stroke-width="1.4"/>
+      <line x1="6" y1="8" x2="15" y2="20" stroke="#7C86FF" stroke-width="1.4"/>
+      <line x1="22" y1="6" x2="24" y2="21" stroke="#7C86FF" stroke-width="1.4"/>
+      <line x1="15" y1="20" x2="24" y2="21" stroke="#7C86FF" stroke-width="1.4"/>
+      <circle cx="6" cy="8" r="3.2" fill="#7C86FF"/>
+      <circle cx="22" cy="6" r="2.6" fill="#35D0B4"/>
+      <circle cx="15" cy="20" r="2.6" fill="#7C86FF"/>
+      <circle cx="24" cy="21" r="3.4" fill="#fff"/>
+    </svg>
+    <div class="wordmark"><b>Synapse</b><span>AI · ML Lab</span></div>
+  </div>
+  <div class="grow"></div>
+  <div class="hdr-tools">
+    <button class="tool" id="btnResume" title="Jump to the next unfinished lesson">Resume</button>
+    <button class="tool" id="btnExport" title="Export your progress and code to a file">Export</button>
+    <button class="tool" id="btnImport" title="Import progress from a file">Import</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden />
+  </div>
+  <div class="engine-dot" id="engineDot" title="Python engine status"><span class="d"></span><span id="engineTxt">booting engine…</span></div>
+  <div class="progress-wrap">
+    <div class="progress-meta"><b id="pDone">0</b> / <span id="pTotal">…</span> done</div>
+    <div class="bar" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuenow="0" id="pBarWrap"><i id="pBar"></i></div>
+  </div>
+</header>
+
+<div class="scrim" id="scrim"></div>
+<div class="shell">
+  <nav id="nav" aria-label="Lessons"></nav>
+  <main>
+    <section class="read">
+      <div class="eyebrow" id="eyebrow">Module</div>
+      <h1 class="lesson-title" id="title">Loading…</h1>
+      <div class="blurb" id="blurb"></div>
+      <div class="content" id="content"></div>
+    </section>
+    <section class="work" style="position:relative">
+      <div class="toolbar">
+        <button class="btn run" id="btnRun">▸ Run <span class="kbd">⌘⏎</span></button>
+        <button class="btn check" id="btnCheck">✓ Check</button>
+        <button class="btn ghost" id="btnStop" style="display:none" title="Stop a running or stuck cell" aria-label="Stop running code">■ Stop</button>
+        <button class="btn ghost" id="btnHint">Hint</button>
+        <button class="btn ghost" id="btnSol">Solution</button>
+        <div class="tb-spacer"></div>
+        <button class="btn ghost" id="btnReset">Reset</button>
+      </div>
+      <div class="editor-host"><textarea id="code"></textarea></div>
+      <div class="console" id="console" role="log" aria-live="polite" aria-label="Code output"><span class="ph">Output appears here. Press Run to execute your code, or Check to test your answer.</span></div>
+      <div class="foot-nav">
+        <button class="btn ghost" id="btnPrev">← Previous</button>
+        <button class="btn ghost" id="btnNext">Next →</button>
+      </div>
+      <div class="loading-cover" id="cover"><div class="spin"></div><div id="coverTxt">Starting Python engine…<br>First load fetches the scientific stack — give it a moment.</div></div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
+<script src="course.js"></script>
+<script>
+/* ============ state ============ */
+const STORE_KEY = "synapse.progress.v1";
+let store = { done:{}, code:{}, current: COURSE[0].id };
+try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if(s) store = Object.assign(store, s); } catch(e){}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(store)); }catch(e){} }
+
+const byId = id => COURSE.find(l => l.id === id);
+const idx  = id => COURSE.findIndex(l => l.id === id);
+
+/* ============ build navigator (the neural spine) ============ */
+const nav = document.getElementById("nav");
+const searchWrap = document.createElement("div");
+searchWrap.className = "nav-search";
+searchWrap.innerHTML = `<input id="lessonSearch" type="search" placeholder="Search lessons…" aria-label="Search lessons" autocomplete="off" />`;
+nav.appendChild(searchWrap);
+const emptyMsg = document.createElement("div");
+emptyMsg.className = "nav-empty"; emptyMsg.id = "navEmpty"; emptyMsg.textContent = "No lessons match.";
+let modCount = 0, lastMod = null;
+COURSE.forEach((l) => {
+  if (l.module !== lastMod){
+    lastMod = l.module; modCount++;
+    const mh = document.createElement("div");
+    mh.className = "mod-head";
+    mh.innerHTML = `<div class="ey">Module ${String(modCount-1).padStart(2,"0")}</div><div class="nm">${l.module}</div>`;
+    nav.appendChild(mh);
+  }
+  const row = document.createElement("div");
+  row.className = "lesson"; row.dataset.id = l.id;
+  row.setAttribute("role", "button");
+  row.setAttribute("tabindex", "0");
+  row.setAttribute("aria-label", l.module + ": " + l.title);
+  row.innerHTML = `<div class="rail"><span class="node"></span><span class="check">`+
+    `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.4l2.6 2.6L10 3" stroke="#0E1016" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`+
+    `</span></div><div class="lbl">${l.title}</div>`;
+  const go = () => { openLesson(l.id); closeDrawer(); };
+  row.addEventListener("click", go);
+  row.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+  });
+  nav.appendChild(row);
+});
+nav.appendChild(emptyMsg);
+document.getElementById("pTotal").textContent = COURSE.length;
+document.getElementById("pBarWrap").setAttribute("aria-valuemax", COURSE.length);
+
+function filterLessons(q){
+  q = (q||"").trim().toLowerCase();
+  let anyHit = false;
+  nav.querySelectorAll(".lesson").forEach(r=>{
+    const l = byId(r.dataset.id);
+    const hit = !q || l.title.toLowerCase().includes(q) || l.module.toLowerCase().includes(q) || (l.blurb||"").toLowerCase().includes(q);
+    r.style.display = hit ? "" : "none";
+    if (hit) anyHit = true;
+  });
+  const kids = [...nav.children];                 // hide a module heading when all its lessons are filtered out
+  kids.forEach((el, i)=>{
+    if (!el.classList.contains("mod-head")) return;
+    let visible = false;
+    for (let j=i+1; j<kids.length; j++){
+      if (kids[j].classList.contains("mod-head")) break;
+      if (kids[j].classList.contains("lesson") && kids[j].style.display !== "none"){ visible = true; break; }
+    }
+    el.style.display = visible ? "" : "none";
+  });
+  emptyMsg.style.display = anyHit ? "none" : "block";
+}
+document.getElementById("lessonSearch").addEventListener("input", (e)=> filterLessons(e.target.value));
+document.getElementById("lessonSearch").addEventListener("keydown", (e)=>{
+  if (e.key === "Escape"){ e.target.value = ""; filterLessons(""); }
+});
+
+function refreshNav(){
+  document.querySelectorAll(".lesson").forEach(row=>{
+    const isActive = row.dataset.id === store.current;
+    row.classList.toggle("done", !!store.done[row.dataset.id]);
+    row.classList.toggle("active", isActive);
+    if (isActive) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
+  });
+  const done = Object.keys(store.done).filter(k=>store.done[k]).length;
+  document.getElementById("pDone").textContent = done;
+  document.getElementById("pBar").style.width = (100*done/COURSE.length) + "%";
+  document.getElementById("pBarWrap").setAttribute("aria-valuenow", done);
+}
+
+/* ============ editor ============ */
+const editor = CodeMirror.fromTextArea(document.getElementById("code"), {
+  mode:"python", lineNumbers:true, indentUnit:4, tabSize:4, indentWithTabs:false,
+  lineWrapping:false, viewportMargin:Infinity,
+  matchBrackets:true, autoCloseBrackets:true,
+  extraKeys:{
+    "Cmd-Enter":()=>runCode(false), "Ctrl-Enter":()=>runCode(false),
+    "Shift-Tab":"indentLess",
+    "Tab":(cm)=>{ if(cm.somethingSelected()) cm.indentSelection("add"); else cm.replaceSelection("    ","end"); }
+  }
+});
+
+/* ============ lesson rendering ============ */
+let curId = null;
+function openLesson(id){
+  curId = id; store.current = id; save();
+  const l = byId(id);
+  document.getElementById("eyebrow").textContent = l.module + " · " + l.title;
+  document.getElementById("title").textContent = l.title;
+  document.getElementById("blurb").textContent = l.blurb;
+  document.getElementById("content").innerHTML = l.content;
+  editor.setValue(store.code[id] !== undefined ? store.code[id] : l.starter);
+  editor.clearHistory();
+  clearConsole(l);
+  document.querySelector(".read").scrollTop = 0;
+  document.querySelector(".work").scrollTop = 0;
+  document.getElementById("btnCheck").style.display = l.test ? "inline-flex" : "none";
+  refreshNav();
+}
+editor.on("change", ()=>{ if(curId){ store.code[curId] = editor.getValue(); save(); } });
+
+/* ============ console output ============ */
+const consoleEl = document.getElementById("console");
+function clearConsole(l){ consoleEl.innerHTML = `<span class="ph">Ready. ${l.test ? "Write your answer, then press Check." : "Press Run to execute this cell."}</span>`; }
+function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function renderResult(res, checked){
+  consoleEl.innerHTML = "";
+  if (checked && res.passed === true) consoleEl.innerHTML += `<div class="banner pass"><span class="ic">✓</span>${esc(res.msg)||"Correct."}</div>`;
+  if (checked && res.passed === false && !res.error) consoleEl.innerHTML += `<div class="banner fail"><span class="ic">✗</span>${esc(res.msg)||"Not quite — try again."}</div>`;
+  if (res.stdout && res.stdout.trim().length) consoleEl.innerHTML += `<pre class="out-line">${esc(res.stdout.replace(/\s+$/,""))}</pre>`;
+  (res.images||[]).forEach(b64 => consoleEl.innerHTML += `<div class="out-img"><img src="data:image/png;base64,${b64}"/></div>`);
+  if (res.error) consoleEl.innerHTML += `<div class="out-err">${esc(res.error)}</div>`;
+  if (!res.stdout?.trim() && !(res.images||[]).length && !res.error && !(checked && res.passed!==null))
+    consoleEl.innerHTML += `<span class="ph">(ran with no output)</span>`;
+}
+
+/* ============ python engine (Web Worker, with main-thread fallback) ============ */
+const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js";
+let pyodide = null, engineReady = false, engineFailed = false, engineMode = null; // 'worker' | 'main'
+let worker = null, pendingRun = null, runToken = 0;
+const RUNNER = `
+import io, base64, json, contextlib, traceback
+def _run(user_code, test_code):
+    ns = {}
+    out = io.StringIO()
+    result = {"stdout":"", "error":None, "images":[], "passed":None, "msg":None}
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            exec(user_code, ns)
+    except Exception:
+        result["error"] = traceback.format_exc()
+    try:
+        import matplotlib; matplotlib.use("AGG")
+        import matplotlib.pyplot as plt
+        for num in plt.get_fignums():
+            fig = plt.figure(num); fig.patch.set_facecolor("#161923")
+            for ax in fig.get_axes():
+                ax.set_facecolor("#0E1016"); ax.tick_params(colors="#8A90A6")
+                for sp in ax.spines.values(): sp.set_color("#2A2F40")
+                ax.xaxis.label.set_color("#E6E9F2"); ax.yaxis.label.set_color("#E6E9F2"); ax.title.set_color("#E6E9F2")
+            buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=110, bbox_inches="tight", facecolor=fig.get_facecolor())
+            buf.seek(0); result["images"].append(base64.b64encode(buf.read()).decode("ascii"))
+        plt.close("all")
+    except Exception:
+        pass
+    if test_code and result["error"] is None:
+        ns["__passed__"] = False; ns["__msg__"] = ""
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                exec(test_code, ns)
+            result["passed"] = bool(ns.get("__passed__")); result["msg"] = str(ns.get("__msg__","") or "")
+        except Exception:
+            result["passed"] = False; result["msg"] = "Check crashed:\\n" + traceback.format_exc()
+    text = out.getvalue()
+    limit = 20000
+    if len(text) > limit:
+        text = text[:limit] + "\\n… output truncated (" + str(len(text)-limit) + " more characters). Print less, or slice your data."
+    result["stdout"] = text
+    return json.dumps(result)
+`;
+function setEngineStatus(state){
+  const dot = document.getElementById("engineDot"), txt = document.getElementById("engineTxt");
+  dot.classList.remove("ready","err");
+  if (state === "ready"){ dot.classList.add("ready"); txt.textContent = engineMode === "main" ? "engine ready (main thread)" : "engine ready"; }
+  else if (state === "offline"){ dot.classList.add("err"); txt.textContent = "engine offline"; }
+  else if (state === "restarting"){ txt.textContent = "restarting engine…"; }
+  else { txt.textContent = "booting engine…"; }
+}
+
+/* ---- worker source: same _run harness, isolated on its own thread ---- */
+function workerSource(){
+  return [
+    "const RUNNER = " + JSON.stringify(RUNNER) + ";",
+    "const PYODIDE_URL = " + JSON.stringify(PYODIDE_URL) + ";",
+    "let pyodide = null;",
+    "self.onmessage = async (e) => {",
+    "  const m = e.data;",
+    "  if (m.type === 'init') {",
+    "    try { importScripts(PYODIDE_URL); pyodide = await loadPyodide(); await pyodide.runPythonAsync(RUNNER); self.postMessage({type:'ready'}); }",
+    "    catch (err) { self.postMessage({type:'initError', error:String(err)}); }",
+    "    return;",
+    "  }",
+    "  if (m.type === 'preload') {",
+    "    try { await pyodide.loadPackage(m.packages || []); } catch (err) {}",
+    "    return;",
+    "  }",
+    "  if (m.type === 'run') {",
+    "    try { await pyodide.loadPackagesFromImports(m.userCode + '\\n' + m.testCode); }",
+    "    catch (pkgErr) { self.postMessage({type:'pkgError', token:m.token, error:String(pkgErr)}); return; }",
+    "    try {",
+    "      pyodide.globals.set('__uc__', m.userCode); pyodide.globals.set('__tc__', m.testCode);",
+    "      const raw = await pyodide.runPythonAsync('_run(__uc__, __tc__)');",
+    "      self.postMessage({type:'result', token:m.token, raw:raw});",
+    "    } catch (err) { self.postMessage({type:'runError', token:m.token, error:String(err)}); }",
+    "  }",
+    "};"
+  ].join("\n");
+}
+function attachRunHandler(w){
+  w.onmessage = (e) => {
+    const d = e.data;
+    if (!pendingRun || d.token !== pendingRun.token) return;   // ignore stale/preload replies
+    const p = pendingRun; pendingRun = null;
+    if (d.type === "result") p.resolve({ ok:true, raw:d.raw });
+    else if (d.type === "pkgError") p.resolve({ ok:false, kind:"pkg", error:d.error });
+    else p.resolve({ ok:false, kind:"run", error:d.error });
+  };
+  w.onerror = () => { if (pendingRun){ const p=pendingRun; pendingRun=null; p.resolve({ ok:false, kind:"run", error:"the engine crashed" }); } };
+}
+function initWorker(timeoutMs){
+  return new Promise((resolve, reject) => {
+    let settled = false, w;
+    try { w = new Worker(URL.createObjectURL(new Blob([workerSource()], {type:"text/javascript"}))); }
+    catch (err) { reject(err); return; }
+    const to = setTimeout(() => { if(!settled){ settled=true; try{w.terminate()}catch(_){}; reject(new Error("worker init timeout")); } }, timeoutMs);
+    w.onmessage = (e) => {
+      if (e.data.type === "ready"){ if(settled) return; settled=true; clearTimeout(to); worker=w; attachRunHandler(w); resolve(); }
+      else if (e.data.type === "initError"){ if(settled) return; settled=true; clearTimeout(to); try{w.terminate()}catch(_){}; reject(new Error(e.data.error)); }
+    };
+    w.onerror = (err) => { if(settled) return; settled=true; clearTimeout(to); try{w.terminate()}catch(_){}; reject(new Error((err&&err.message)||"worker failed to start")); };
+    w.postMessage({ type:"init" });
+  });
+}
+function warmPackages(){   // idle-preload numpy so Module 1 runs instantly
+  try{
+    if (engineMode === "worker" && worker) worker.postMessage({ type:"preload", packages:["numpy"] });
+    else if (engineMode === "main" && pyodide) pyodide.loadPackage(["numpy"]).catch(()=>{});
+  }catch(_){}
+}
+async function initEngine(){
+  setEngineStatus("booting");
+  try{                                   // prefer a worker: a runaway loop can't freeze the page, and is stoppable
+    await initWorker(120000);
+    engineMode = "worker";
+  }catch(e){                             // fallback: main thread (e.g. workers blocked). No Stop; infinite loops can hang.
+    try{
+      pyodide = await loadPyodide();
+      await pyodide.runPythonAsync(RUNNER);
+      engineMode = "main";
+    }catch(e2){
+      engineFailed = true; setEngineStatus("offline");
+      document.getElementById("coverTxt").innerHTML = "Couldn't load the Python engine.<br>Check your internet connection and reload — the engine is fetched from a CDN on first run.";
+      return;
+    }
+  }
+  engineReady = true; setEngineStatus("ready");
+  document.getElementById("cover").style.display = "none";
+  warmPackages();
+}
+
+function runInWorker(userCode, testCode){
+  return new Promise((resolve) => {
+    const token = ++runToken;
+    pendingRun = { token, resolve };
+    worker.postMessage({ type:"run", token, userCode, testCode });
+  });
+}
+function toggleStop(show){
+  document.getElementById("btnStop").style.display = (show && engineMode === "worker") ? "inline-flex" : "none";
+}
+async function stopRun(){
+  if (engineMode !== "worker" || !running) return;
+  if (worker){ try{ worker.terminate(); }catch(_){}; worker = null; }
+  if (pendingRun){ const p=pendingRun; pendingRun=null; p.resolve({ ok:false, kind:"stopped" }); }
+  engineReady = false; setEngineStatus("restarting");
+  try{ await initWorker(120000); engineReady = true; setEngineStatus("ready"); warmPackages(); }
+  catch(e){ engineFailed = true; setEngineStatus("offline"); }
+}
+
+const PKG_ERR = `Couldn't load a required library (e.g. numpy/pandas). This usually means you're offline — libraries are fetched from a CDN the first time a lesson needs them. Reconnect and try again.`;
+let running = false;
+async function runCode(checked){
+  const l = byId(curId); if(!l) return;
+  if (engineFailed){ consoleEl.innerHTML = `<div class="out-err">Python engine is offline. Reconnect to the internet and reload the page.</div>`; return; }
+  if (running) return;
+  if (!engineReady){
+    consoleEl.innerHTML = `<span class="ph">Engine still starting up… try again in a second.</span>`;
+    return;
+  }
+  running = true;
+  const rb=document.getElementById("btnRun"), cb=document.getElementById("btnCheck");
+  const rbLabel = rb.innerHTML;
+  rb.disabled = cb.disabled = true;
+  rb.innerHTML = "◌ Running…";
+  toggleStop(true);
+  consoleEl.innerHTML = `<span class="ph">Running…</span>`;
+  const userCode = editor.getValue();
+  const testCode = (checked && l.test) ? l.test : "";
+  try{
+    let raw;
+    if (engineMode === "worker"){
+      const r = await runInWorker(userCode, testCode);
+      if (r.kind === "stopped"){ consoleEl.innerHTML = `<div class="banner hint"><span class="ic">■</span>Run stopped. The engine is restarting — give it a moment.</div>`; return; }
+      if (!r.ok && r.kind === "pkg"){ consoleEl.innerHTML = `<div class="out-err">${PKG_ERR}\n\n${esc(String(r.error))}</div>`; return; }
+      if (!r.ok){ consoleEl.innerHTML = `<div class="out-err">${esc(String(r.error))}</div>`; return; }
+      raw = r.raw;
+    } else {
+      try{
+        await pyodide.loadPackagesFromImports(userCode + "\n" + testCode);
+      }catch(pkgErr){
+        consoleEl.innerHTML = `<div class="out-err">${PKG_ERR}\n\n${esc(String(pkgErr))}</div>`;
+        return;   // outer finally re-enables the buttons and restores the label
+      }
+      pyodide.globals.set("__uc__", userCode);
+      pyodide.globals.set("__tc__", testCode);
+      raw = await pyodide.runPythonAsync("_run(__uc__, __tc__)");
+    }
+    const res = JSON.parse(raw);
+    renderResult(res, checked && !!l.test);
+    // completion rules
+    let completed = false;
+    if (l.test){ if (checked && res.passed === true) completed = true; }
+    else { if (!res.error) completed = true; }   // run-only lessons complete on a clean run
+    if (completed && !store.done[l.id]){ store.done[l.id]=true; save(); refreshNav(); celebrate(l); }
+  }catch(e){
+    consoleEl.innerHTML = `<div class="out-err">${esc(String(e))}</div>`;
+  }finally{
+    running=false; rb.disabled=cb.disabled=false; rb.innerHTML = rbLabel; toggleStop(false);
+  }
+}
+function celebrate(l){
+  const done = Object.keys(store.done).filter(k=>store.done[k]).length;
+  if (done === COURSE.length){
+    consoleEl.innerHTML = `<div class="banner pass"><span class="ic">★</span>That's the whole course complete — all ${COURSE.length} lessons. You've built the full stack by hand.</div>` + consoleEl.innerHTML;
+  }
+}
+
+/* ============ toolbar ============ */
+document.getElementById("btnRun").onclick   = ()=>runCode(false);
+document.getElementById("btnCheck").onclick = ()=>runCode(true);
+document.getElementById("btnStop").onclick  = ()=>stopRun();
+document.getElementById("btnReset").onclick = ()=>{
+  const l=byId(curId); if(!confirm("Reset your code to the starting point?"))return;
+  editor.setValue(l.starter); delete store.code[l.id]; save();
+};
+document.getElementById("btnSol").onclick = ()=>{
+  const l=byId(curId);
+  if(!confirm("Reveal the full solution? It will replace your current code."))return;
+  editor.setValue(l.solution);
+  consoleEl.innerHTML = `<div class="banner hint"><span class="ic">i</span>Solution loaded. Read it, then press ${l.test?"Check":"Run"} to see it work.</div>`;
+};
+document.getElementById("btnHint").onclick = ()=>{
+  const l=byId(curId);
+  consoleEl.innerHTML = `<div class="banner hint"><span class="ic">i</span>${esc(l.hint)}</div>` + consoleEl.innerHTML;
+};
+document.getElementById("btnPrev").onclick = ()=>{ const i=idx(curId); if(i>0) openLesson(COURSE[i-1].id); };
+document.getElementById("btnNext").onclick = ()=>{ const i=idx(curId); if(i<COURSE.length-1) openLesson(COURSE[i+1].id); };
+
+/* ============ resume / progress portability ============ */
+function nextUnfinished(){
+  const start = Math.max(0, idx(curId));
+  for (let n=1; n<=COURSE.length; n++){        // search forward from the current lesson, wrapping
+    const l = COURSE[(start + n) % COURSE.length];
+    if (!store.done[l.id]) return l.id;
+  }
+  return null;                                  // everything is done
+}
+document.getElementById("btnResume").onclick = ()=>{
+  const id = nextUnfinished();
+  if (id) openLesson(id);
+  else consoleEl.innerHTML = `<div class="banner pass"><span class="ic">★</span>Every lesson is complete — nothing left to resume.</div>`;
+};
+document.getElementById("btnExport").onclick = ()=>{
+  const payload = { key: STORE_KEY, version: 1, exported: new Date().toISOString(), store };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "synapse-progress.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+};
+document.getElementById("btnImport").onclick = ()=> document.getElementById("importFile").click();
+document.getElementById("importFile").addEventListener("change", (e)=>{
+  const file = e.target.files && e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      const incoming = (data && data.store) ? data.store : data;   // accept either wrapped or raw store
+      if (!incoming || typeof incoming !== "object" || typeof incoming.done !== "object")
+        throw new Error("Not a Synapse progress file.");
+      if (!confirm("Import this progress? It merges completed lessons and saved code into what's here.")) return;
+      store.done = Object.assign({}, store.done, incoming.done || {});
+      store.code = Object.assign({}, store.code, incoming.code || {});
+      if (incoming.current && byId(incoming.current)) store.current = incoming.current;
+      save();
+      openLesson(store.current && byId(store.current) ? store.current : COURSE[0].id);
+      refreshNav();
+    }catch(err){
+      alert("Couldn't import that file: " + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = "";   // allow re-importing the same file
+});
+
+/* ============ keyboard shortcuts: prev / next lesson ============ */
+document.addEventListener("keydown", (e)=>{
+  if (!e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowLeft"){ const i=idx(curId); if(i>0){ e.preventDefault(); openLesson(COURSE[i-1].id); } }
+  else if (e.key === "ArrowRight"){ const i=idx(curId); if(i<COURSE.length-1){ e.preventDefault(); openLesson(COURSE[i+1].id); } }
+});
+
+/* ============ mobile drawer ============ */
+function openDrawer(){ document.getElementById("nav").classList.add("open"); document.getElementById("scrim").classList.add("show"); document.getElementById("hamb").setAttribute("aria-expanded","true"); }
+function closeDrawer(){ document.getElementById("nav").classList.remove("open"); document.getElementById("scrim").classList.remove("show"); document.getElementById("hamb").setAttribute("aria-expanded","false"); }
+document.getElementById("hamb").onclick = ()=> document.getElementById("nav").classList.contains("open") ? closeDrawer() : openDrawer();
+document.getElementById("scrim").onclick = closeDrawer;
+
+/* keep the drawer/scrim offset locked to the real header height (it varies with width/wrapping) */
+const headerEl = document.querySelector("header");
+function syncHeaderHeight(){ document.documentElement.style.setProperty("--header-h", headerEl.offsetHeight + "px"); }
+syncHeaderHeight();
+if (window.ResizeObserver){ new ResizeObserver(syncHeaderHeight).observe(headerEl); }
+window.addEventListener("resize", syncHeaderHeight);
+
+/* ============ go ============ */
+openLesson(store.current && byId(store.current) ? store.current : COURSE[0].id);
+refreshNav();
+initEngine();
+
+/* Best-effort offline: register the service worker only when served over http(s).
+   On file:// (double-click) service workers are unavailable, so this is a no-op. */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
