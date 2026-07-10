@@ -430,6 +430,10 @@ function renderResult(res, checked){
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js";
 let pyodide = null, engineReady = false, engineFailed = false, engineMode = null; // 'worker' | 'main'
 let worker = null, pendingRun = null, runToken = 0;
+/* instant Stop: usable only when the page is cross-origin isolated (COOP+COEP), which SharedArrayBuffer requires.
+   Falls back to terminate-restart when not isolated (e.g. Safari, or served without the headers). */
+const CAN_INTERRUPT = (self.crossOriginIsolated === true) && (typeof SharedArrayBuffer !== "undefined");
+const interruptBuf = CAN_INTERRUPT ? new Uint8Array(new SharedArrayBuffer(1)) : null;
 const RUNNER = `
 import io, base64, json, contextlib, traceback
 def _run(user_code, test_code):
@@ -488,7 +492,9 @@ function workerSource(){
     "self.onmessage = async (e) => {",
     "  const m = e.data;",
     "  if (m.type === 'init') {",
-    "    try { importScripts(PYODIDE_URL); pyodide = await loadPyodide(); await pyodide.runPythonAsync(RUNNER); self.postMessage({type:'ready'}); }",
+    "    try { importScripts(PYODIDE_URL); pyodide = await loadPyodide();",
+    "      if (m.interruptBuf) { try { pyodide.setInterruptBuffer(m.interruptBuf); } catch(_){} }",
+    "      await pyodide.runPythonAsync(RUNNER); self.postMessage({type:'ready'}); }",
     "    catch (err) { self.postMessage({type:'initError', error:String(err)}); }",
     "    return;",
     "  }",
@@ -498,12 +504,12 @@ function workerSource(){
     "  }",
     "  if (m.type === 'run') {",
     "    try { await pyodide.loadPackagesFromImports(m.userCode + '\\n' + m.testCode); }",
-    "    catch (pkgErr) { self.postMessage({type:'pkgError', token:m.token, error:String(pkgErr)}); return; }",
+    "    catch (pkgErr) { var pe = String(pkgErr); if (pe.indexOf('KeyboardInterrupt') !== -1) self.postMessage({type:'interrupted', token:m.token}); else self.postMessage({type:'pkgError', token:m.token, error:pe}); return; }",
     "    try {",
     "      pyodide.globals.set('__uc__', m.userCode); pyodide.globals.set('__tc__', m.testCode);",
     "      const raw = await pyodide.runPythonAsync('_run(__uc__, __tc__)');",
     "      self.postMessage({type:'result', token:m.token, raw:raw});",
-    "    } catch (err) { self.postMessage({type:'runError', token:m.token, error:String(err)}); }",
+    "    } catch (err) { var es = String(err); if (es.indexOf('KeyboardInterrupt') !== -1) self.postMessage({type:'interrupted', token:m.token}); else self.postMessage({type:'runError', token:m.token, error:es}); }",
     "  }",
     "};"
   ].join("\n");
@@ -514,6 +520,7 @@ function attachRunHandler(w){
     if (!pendingRun || d.token !== pendingRun.token) return;   // ignore stale/preload replies
     const p = pendingRun; pendingRun = null;
     if (d.type === "result") p.resolve({ ok:true, raw:d.raw });
+    else if (d.type === "interrupted") p.resolve({ ok:false, kind:"stopped", instant:true });
     else if (d.type === "pkgError") p.resolve({ ok:false, kind:"pkg", error:d.error });
     else p.resolve({ ok:false, kind:"run", error:d.error });
   };
@@ -530,7 +537,7 @@ function initWorker(timeoutMs){
       else if (e.data.type === "initError"){ if(settled) return; settled=true; clearTimeout(to); try{w.terminate()}catch(_){}; reject(new Error(e.data.error)); }
     };
     w.onerror = (err) => { if(settled) return; settled=true; clearTimeout(to); try{w.terminate()}catch(_){}; reject(new Error((err&&err.message)||"worker failed to start")); };
-    w.postMessage({ type:"init" });
+    w.postMessage({ type:"init", interruptBuf: interruptBuf });
   });
 }
 function warmPackages(){   // idle-preload numpy so Module 1 runs instantly
@@ -564,19 +571,29 @@ function runInWorker(userCode, testCode){
   return new Promise((resolve) => {
     const token = ++runToken;
     pendingRun = { token, resolve };
+    if (interruptBuf) interruptBuf[0] = 0;   // clear any stale Stop signal before running
     worker.postMessage({ type:"run", token, userCode, testCode });
   });
 }
 function toggleStop(show){
   document.getElementById("btnStop").style.display = (show && engineMode === "worker") ? "inline-flex" : "none";
 }
-async function stopRun(){
+function stopRun(){
   if (engineMode !== "worker" || !running) return;
+  if (CAN_INTERRUPT && interruptBuf && worker){
+    interruptBuf[0] = 2;                      // SIGINT → Python raises KeyboardInterrupt; the engine survives
+    const tok = runToken;                     // escalate to a hard restart if it doesn't take (code swallows it, or a long download)
+    setTimeout(() => { if (running && runToken === tok) hardRestart(); }, 2000);
+    return;                                    // pendingRun resolves via the worker's 'interrupted' message
+  }
+  hardRestart();
+}
+function hardRestart(){                        // forceful: kill the worker and boot a fresh one (loses loaded packages)
   if (worker){ try{ worker.terminate(); }catch(_){}; worker = null; }
   if (pendingRun){ const p=pendingRun; pendingRun=null; p.resolve({ ok:false, kind:"stopped" }); }
   engineReady = false; setEngineStatus("restarting");
-  try{ await initWorker(120000); engineReady = true; setEngineStatus("ready"); warmPackages(); }
-  catch(e){ engineFailed = true; setEngineStatus("offline"); }
+  initWorker(120000).then(() => { engineReady = true; setEngineStatus("ready"); warmPackages(); })
+                    .catch(() => { engineFailed = true; setEngineStatus("offline"); });
 }
 
 const PKG_ERR = `Couldn't load a required library (e.g. numpy/pandas). This usually means you're offline — libraries are fetched from a CDN the first time a lesson needs them. Reconnect and try again.`;
@@ -602,7 +619,7 @@ async function runCode(checked){
     let raw;
     if (engineMode === "worker"){
       const r = await runInWorker(userCode, testCode);
-      if (r.kind === "stopped"){ consoleEl.innerHTML = `<div class="banner hint"><span class="ic">■</span>Run stopped. The engine is restarting — give it a moment.</div>`; return; }
+      if (r.kind === "stopped"){ consoleEl.innerHTML = `<div class="banner hint"><span class="ic">■</span>${r.instant ? "Run stopped." : "Run stopped. The engine is restarting — give it a moment."}</div>`; return; }
       if (!r.ok && r.kind === "pkg"){ consoleEl.innerHTML = `<div class="out-err">${PKG_ERR}\n\n${esc(String(r.error))}</div>`; return; }
       if (!r.ok){ consoleEl.innerHTML = `<div class="out-err">${esc(String(r.error))}</div>`; return; }
       raw = r.raw;
